@@ -10,8 +10,8 @@ from pathlib import Path
 # Ensure backend/fastAPI is on path
 sys.path.insert(0, str(Path(__file__).parent))
 
-from shared.engine.postgres import init_postgres
-from shared.engine.mongo import init_mongo
+from app.core.engine.postgres import init_postgres
+from app.core.engine.mongo import init_mongo
 
 
 async def main():

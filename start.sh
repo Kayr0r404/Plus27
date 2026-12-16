@@ -338,7 +338,7 @@ log "Press Ctrl+C to stop all servers."
 set -m
 
 cd "$BACKEND_DIR"
-(PYTHONUNBUFFERED=1 python -m uvicorn main:app --reload \
+(PYTHONUNBUFFERED=1 python -m uvicorn app.main:app --reload \
   --host "$BACKEND_HOST" --port "$BACKEND_PORT" 2>&1 </dev/null | prefix_logs "python") &
 PIDS+=($!)
 
