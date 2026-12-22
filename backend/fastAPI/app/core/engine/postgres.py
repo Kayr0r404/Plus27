@@ -38,7 +38,7 @@ async def init_postgres():
             await conn.run_sync(SQLModel.metadata.create_all)
     return SessionLocal
 
-
+ 
 def get_session():
     yield SessionLocal
 

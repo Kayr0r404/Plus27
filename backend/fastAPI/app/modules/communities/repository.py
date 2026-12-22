@@ -38,12 +38,13 @@ from .model import (
     PostLike,
 )
 from .exceptions import *
+from app.core.engine.postgres import get_session
 
 Cursor = tuple[datetime, UUID]
 
 
 class CommunityRepository:
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession=get_session) -> None:
         self.session = session
 
     async def __flush(self) -> None:
@@ -314,6 +315,7 @@ class CommunityRepository:
             return False
         
         return True
+    
     async def remove_event_interest(self, *, event_id: UUID, user_id: UUID) -> bool:
         """Remove a user's interest (a real delete: this is a link row). Returns True if a row was removed."""
         ...
@@ -337,7 +339,9 @@ class CommunityRepository:
 
         By default hidden or removed posts return None; moderators pass `visible_only=False`.
         """
-        ...
+        if not visible_only:
+            return
+        return await self.session.get(Post, post_id)
 
     async def list_posts_for_community(
         self, community_id: UUID, *, limit: int = 20, after: Cursor | None = None
@@ -347,7 +351,7 @@ class CommunityRepository:
 
     async def create_post(self, post: Post) -> Post:
         """Add the post and flush, so its `id` and timestamps are filled in."""
-        ...
+        return await self.__create(post)
 
     async def set_post_status(self, post_id: UUID, status: ContentStatus) -> bool:
         """Moderation: hide, remove or restore a post. Returns False if it does not exist."""
@@ -381,7 +385,9 @@ class CommunityRepository:
 
         By default hidden or removed comments return None; moderators pass `visible_only=False`.
         """
-        ...
+        if not visible_only:
+            return
+        return await self.session.get(PostComment, comment_id)
 
     async def list_post_comments(
         self, post_id: UUID, *, limit: int = 50, after: Cursor | None = None
@@ -393,6 +399,8 @@ class CommunityRepository:
     async def create_post_comment(self, comment: PostComment) -> PostComment:
         """Add the comment and add 1 to `Post.comment_count`."""
         ...
+        
+        return await self.__create(comment)
 
     async def set_post_comment_status(self, comment_id: UUID, status: ContentStatus) -> bool:
         """Hide, remove or restore a comment. Returns False if it does not exist.

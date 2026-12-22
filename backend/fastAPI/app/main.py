@@ -14,6 +14,7 @@ from app.core.auth import CurrentUser
 
 from app.modules.identity.user.api.v1.routes.routes import router as user_router
 from app.modules.identity.auth.api.v1.routes.routes import router as auth_router
+from app.modules.communities.router import router as community_router
 
 app = FastAPI(description="Plus27 API", lifespan=int_db_engine)
 
@@ -40,3 +41,4 @@ app.add_middleware(
 
 app.include_router(user_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(community_router, prefix="/api/v1")
