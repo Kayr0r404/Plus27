@@ -4,13 +4,15 @@ Creates an async SQLAlchemy engine with asyncpg, runs DDL to create
 all tables, and provides a session factory for dependency injection.
 """
 
-from typing import Optional
+from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 
 from app.core.config import settings
 from app.core.models.basemodel import *
+# Import models so their tables are registered on Base.metadata before create_all.
+import app.modules.communities.model  # noqa: F401
 
 engine = None
 SessionLocal: async_sessionmaker[AsyncSession] | None = None
@@ -38,9 +40,13 @@ async def init_postgres():
             await conn.run_sync(SQLModel.metadata.create_all)
     return SessionLocal
 
- 
-def get_session():
-    yield SessionLocal
+
+async def get_session() -> AsyncGenerator[AsyncSession, None]:
+    """FastAPI dependency that yields a database session per request."""
+    if SessionLocal is None:
+        raise RuntimeError("Database session is not initialized.")
+    async with SessionLocal() as session:
+        yield session
 
 
 async def close_postgres():

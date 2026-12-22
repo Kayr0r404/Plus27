@@ -38,13 +38,12 @@ from .model import (
     PostLike,
 )
 from .exceptions import *
-from app.core.engine.postgres import get_session
 
 Cursor = tuple[datetime, UUID]
 
 
 class CommunityRepository:
-    def __init__(self, session: AsyncSession=get_session) -> None:
+    def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
     async def __flush(self) -> None:
