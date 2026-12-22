@@ -57,6 +57,26 @@ class CommunityRepository:
         self.session.add(obj)
         await self.__flush()
         return obj
+    
+    async def __list_query(self, object, *, region: str | None = None, limit: int = 20, after: Cursor | None = None) -> list[object]:
+        if limit < 1:
+            raise ValueError("limit must be >= 1")
+
+        stmt = select(object)
+
+        if region is not None:
+            stmt = stmt.where(object.region == region)
+
+        if after is not None:
+            # Row-value comparison: everything strictly "older" than the cursor
+            after_created_at, after_id = after
+            stmt = stmt.where(
+                tuple_(object.created_at, object.id) < (after_created_at, after_id)
+            )
+
+        stmt = stmt.order_by(object.created_at.desc(), object.id.desc()).limit(limit + 1)
+        
+        return list((await self.session.scalars(stmt)).all())
 
     # ------------------------------------------------------------------ communities
 
@@ -83,25 +103,7 @@ class CommunityRepository:
 
         Keyset-paged: returns up to `limit + 1` rows so the service can tell if another page exists.
         """
-
-        if limit < 1:
-            raise ValueError("limit must be >= 1")
-
-        stmt = select(Community)
-
-        if region is not None:
-            stmt = stmt.where(Community.region == region)
-
-        if after is not None:
-            # Row-value comparison: everything strictly "older" than the cursor
-            after_created_at, after_id = after
-            stmt = stmt.where(
-                tuple_(Community.created_at, Community.id) < (after_created_at, after_id)
-            )
-
-        stmt = stmt.order_by(Community.created_at.desc(), Community.id.desc()).limit(limit + 1)
-
-        return list((await self.session.scalars(stmt)).all())
+        return await self.__list_query(Community, region=region, limit=limit, after=after)
 
     async def create_community(self, community: Community) -> Community:
         """Add the community and flush, so its `id` and timestamps are filled in.
@@ -118,7 +120,7 @@ class CommunityRepository:
 
         Use it for 'is this user a member, and with what role?'. Returns None if not a member.
         """
-        ...
+        return await self.session.get(CommunityMembership, (user_id, community_id))
 
     async def get_home_membership(self, user_id: UUID) -> CommunityMembership | None:
         """Return the user's single home-community membership, or None if they have not set one."""
