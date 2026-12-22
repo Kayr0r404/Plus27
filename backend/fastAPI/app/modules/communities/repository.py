@@ -1,0 +1,404 @@
+from __future__ import annotations
+
+"""Community repository: queries only.
+
+Rules this file keeps (same as every module in plus27):
+  * no business rules, no HTTP errors, no commit/begin: the service owns the transaction
+    (`async with db.begin():`) and calls these inside it; methods only flush;
+  * lists use KEYSET pagination: pass `after=(sort_value, id)` decoded by the service from
+    the cursor, and get back up to `limit + 1` rows so the service can tell if there is more;
+  * user content is never hard-deleted: `set_*_status` hides or removes it (restorable);
+    only link rows (memberships, likes, ...) are really deleted;
+  * `get_*` hide hidden/removed content unless `visible_only=False` (moderators);
+  * counters (post likes/comments) are changed here, in the same statement flow as the
+    row that causes them, so they cannot drift.
+"""
+
+from collections.abc import Sequence
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import select, tuple_
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .model import (
+    Community,
+    CommunityMembership,
+    ContentStatus,
+    Event,
+    EventInterest,
+    EventStatus,
+    Group,
+    GroupMember,
+    GroupPost,
+    GroupRole,
+    MemberRole,
+    Post,
+    PostComment,
+    PostLike,
+)
+from .exceptions import *
+
+Cursor = tuple[datetime, UUID]
+
+
+class CommunityRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def __flush(self) -> None:
+        """Write pending changes to the database without committing.
+
+        The service edits an object it loaded (`group.name = 'x'`) and then calls this.
+        """
+        await self.session.flush()
+
+    async def __create(self, obj):
+        self.session.add(obj)
+        await self.__flush()
+        return obj
+
+    # ------------------------------------------------------------------ communities
+
+    async def get_community_by_id(self, community_id: UUID) -> Community | None:
+        """Fetch one community by its UUID.
+
+        Returns None if it does not exist.
+        """     
+        return await self.session.get(Community, community_id)
+           
+
+    async def get_community_by_slug(self, slug: str) -> Community | None:
+        """Fetch one community by its URL slug (e.g. 'soweto'), which is what routes use.
+
+        Returns None if it does not exist.
+        """
+        stmt = select(Community).where(Community.slug == slug)
+        return await self.session.scalar(stmt)
+        
+    async def list_communities(
+        self, *, region: str | None = None, limit: int = 20, after: Cursor | None = None
+    ) -> list[Community]:
+        """List communities, newest first, optionally only one region.
+
+        Keyset-paged: returns up to `limit + 1` rows so the service can tell if another page exists.
+        """
+
+        if limit < 1:
+            raise ValueError("limit must be >= 1")
+
+        stmt = select(Community)
+
+        if region is not None:
+            stmt = stmt.where(Community.region == region)
+
+        if after is not None:
+            # Row-value comparison: everything strictly "older" than the cursor
+            after_created_at, after_id = after
+            stmt = stmt.where(
+                tuple_(Community.created_at, Community.id) < (after_created_at, after_id)
+            )
+
+        stmt = stmt.order_by(Community.created_at.desc(), Community.id.desc()).limit(limit + 1)
+
+        return list((await self.session.scalars(stmt)).all())
+
+    async def create_community(self, community: Community) -> Community:
+        """Add the community and flush, so its `id` and timestamps are filled in.
+
+        There is no delete_community: groups, events and posts reference it with RESTRICT.
+        """
+        return await self.__create(community)
+    # No delete_community: groups, events and posts reference it with RESTRICT.
+
+    # ------------------------------------------------------------------ memberships
+
+    async def get_membership(self, *, user_id: UUID, community_id: UUID) -> CommunityMembership | None:
+        """Fetch one membership by its composite key (user_id, community_id).
+
+        Use it for 'is this user a member, and with what role?'. Returns None if not a member.
+        """
+        ...
+
+    async def get_home_membership(self, user_id: UUID) -> CommunityMembership | None:
+        """Return the user's single home-community membership, or None if they have not set one."""
+        ...
+
+    async def list_memberships_for_community(
+        self, community_id: UUID, *, limit: int = 50, after: Cursor | None = None
+    ) -> list[CommunityMembership]:
+        """List the members of a community, newest first, keyset-paged (limit + 1 rows returned)."""
+        ...
+
+    async def list_memberships_for_user(
+        self, user_id: UUID, *, limit: int = 100
+    ) -> list[CommunityMembership]:
+        """List the communities a user belongs to, oldest first, capped at `limit` (default 100)."""
+        ...
+
+    async def add_membership(
+        self, *, user_id: UUID, community_id: UUID, role: MemberRole = MemberRole.member
+    ) -> bool:
+        """Join a community.
+
+        Returns True if a row was added, False if the user already belonged (idempotent, never
+        raises IntegrityError).
+        """
+        ...
+
+    async def set_membership_role(self, *, user_id: UUID, community_id: UUID, role: MemberRole) -> bool:
+        """Change a member's role.
+
+        Returns False if the user is not a member of that community.
+        """
+        ...
+
+    async def set_home_community(self, *, user_id: UUID, community_id: UUID) -> bool:
+        """Make this the user's single home community.
+
+        Unsets the previous home first, because `uq_one_home_community` allows only one per user.
+        Returns False, with no change, if the user is not a member.
+        """
+        ...
+
+    async def remove_membership(self, *, user_id: UUID, community_id: UUID) -> bool:
+        """Leave a community (a real delete: this is a link row). Returns True if a row was removed."""
+        ...
+
+    # ------------------------------------------------------------------ groups
+
+    async def get_group_by_id(self, group_id: UUID, *, visible_only: bool = True) -> Group | None:
+        """Fetch one group by id.
+
+        By default hidden or removed groups return None; moderators pass `visible_only=False`.
+        """
+        return await self.session.get(Group, group_id)
+
+    async def list_groups_for_community(
+        self, community_id: UUID, *, limit: int = 20, after: Cursor | None = None
+    ) -> list[Group]:
+        """List active groups in a community, newest first, keyset-paged (limit + 1 rows returned)."""
+        ...
+
+    async def create_group(self, group: Group) -> Group:
+        """Add the group and flush, so its `id` and timestamps are filled in."""
+        return await self.__create(group)
+
+    async def set_group_status(self, group_id: UUID, status: ContentStatus) -> bool:
+        """Hide, remove or restore a group (groups are never hard-deleted).
+
+        Returns False if the group does not exist.
+        """
+        ...
+
+    # ------------------------------------------------------------------ group members
+
+    async def get_group_member(self, *, group_id: UUID, user_id: UUID) -> GroupMember | None:
+        """Fetch one group membership by (group_id, user_id).
+
+        Use it for 'is this user in the group, and as what role?'. Returns None if not a member.
+        """
+        ...
+
+    async def list_group_members(
+        self, group_id: UUID, *, limit: int = 50, after: Cursor | None = None
+    ) -> list[GroupMember]:
+        """List a group's members, newest first, keyset-paged (limit + 1 rows returned)."""
+        ...
+
+    async def count_group_members(self, group_id: UUID) -> int:
+        """Return how many members a group has. Used for capacity checks."""
+        ...
+
+    async def add_group_member(
+        self, *, group_id: UUID, user_id: UUID, role: GroupRole = GroupRole.member
+    ) -> bool:
+        """Join a group.
+
+        Returns True if added, False if the user was already a member (idempotent).
+        """
+        ...
+
+    async def set_group_member_role(self, *, group_id: UUID, user_id: UUID, role: GroupRole) -> bool:
+        """Promote or demote a group member (member/admin). Returns False if they are not in the group.
+
+        The group owner is `Group.owner_id`, not a role.
+        """
+        ...
+
+    async def remove_group_member(self, *, group_id: UUID, user_id: UUID) -> bool:
+        """Leave or remove a member (a real delete: this is a link row). Returns True if a row was removed."""
+        ...
+
+    # ------------------------------------------------------------------ group posts
+
+    async def get_group_post_by_id(self, post_id: UUID, *, visible_only: bool = True) -> GroupPost | None:
+        """Fetch one group post by id.
+
+        By default hidden or removed posts return None; moderators pass `visible_only=False`.
+        """
+        ...
+
+    async def list_group_posts(
+        self, group_id: UUID, *, limit: int = 20, after: Cursor | None = None
+    ) -> list[GroupPost]:
+        """List active posts in a group, newest first, keyset-paged (limit + 1 rows returned)."""
+        ...
+
+    async def create_group_post(self, post: GroupPost) -> GroupPost:
+        """Add the group post and flush, so its `id` and timestamps are filled in."""
+        return await self.__create(post)
+
+    async def set_group_post_status(self, post_id: UUID, status: ContentStatus) -> bool:
+        """Moderation: hide, remove or restore a group post. Returns False if it does not exist."""
+        ...
+
+    # ------------------------------------------------------------------ events
+
+    async def get_event_by_id(self, event_id: UUID, *, visible_only: bool = True) -> Event | None:
+        """Fetch one event by id.
+
+        Hidden and removed events return None by default. Drafts ARE returned: the service decides
+        that only the host may see them.
+        """
+        ...
+
+    async def list_events_for_community(
+        self,
+        community_id: UUID,
+        *,
+        status: EventStatus = EventStatus.published,
+        starts_after: datetime | None = None,
+        limit: int = 20,
+        after: Cursor | None = None,  # (starts_at, id), soonest first
+    ) -> list[Event]:
+        """List a community's events, soonest first, keyset-paged on (starts_at, id).
+
+        `status` defaults to published; `starts_after` limits to events starting at or after that time.
+        """
+        ...
+
+    async def create_event(self, event: Event) -> Event:
+        """Add the event and flush, so its `id` and timestamps are filled in."""
+        return await self.__create(event)
+
+    async def set_event_status(self, event_id: UUID, status: EventStatus) -> bool:
+        """Publish, cancel, complete, hide or remove an event. Returns False if it does not exist."""
+        ...
+
+    # ------------------------------------------------------------------ event interests
+
+    async def get_event_interest(
+            self,
+            *,
+            event_id: UUID,
+            user_id: UUID
+        ) -> EventInterest | None:
+        """Check whether a user has marked interest in an event.
+
+        Returns the EventInterest row if it exists, otherwise None.
+        """
+        stmt = select(EventInterest).where(
+            EventInterest.event_id == event_id,
+            EventInterest.user_id == user_id
+        )
+
+        return await self.session.scalar(stmt)
+    async def add_event_interest(self, *, event_id: UUID, user_id: UUID) -> bool:
+        """Mark interest in an event.
+
+        Returns True if added, False if the user had already marked it (idempotent).
+        """
+        event_interest = await self.__create(EventInterest(event_id=event_id, user_id=user_id))
+        if event_interest is None:
+            return False
+        
+        return True
+    async def remove_event_interest(self, *, event_id: UUID, user_id: UUID) -> bool:
+        """Remove a user's interest (a real delete: this is a link row). Returns True if a row was removed."""
+        ...
+
+    async def count_event_interests(self, event_id: UUID) -> int:
+        """Return the interest count for one event."""
+        ...
+
+    async def count_interests_for_events(self, event_ids: Sequence[UUID]) -> dict[UUID, int]:
+        """Return `{event_id: count}` for a whole page of events in one query.
+
+        Use it instead of calling count_event_interests per event (avoids N+1). Events with no
+        interest are absent from the dict.
+        """
+        ...
+
+    # ------------------------------------------------------------------ posts
+
+    async def get_post_by_id(self, post_id: UUID, *, visible_only: bool = True) -> Post | None:
+        """Fetch one community post by id.
+
+        By default hidden or removed posts return None; moderators pass `visible_only=False`.
+        """
+        ...
+
+    async def list_posts_for_community(
+        self, community_id: UUID, *, limit: int = 20, after: Cursor | None = None
+    ) -> list[Post]:
+        """The community feed: active posts, newest first, keyset-paged (limit + 1 rows returned)."""
+        ...
+
+    async def create_post(self, post: Post) -> Post:
+        """Add the post and flush, so its `id` and timestamps are filled in."""
+        ...
+
+    async def set_post_status(self, post_id: UUID, status: ContentStatus) -> bool:
+        """Moderation: hide, remove or restore a post. Returns False if it does not exist."""
+        ...
+
+    # ------------------------------------------------------------------ post likes (+ like_count)
+
+    async def get_post_like(self, *, post_id: UUID, user_id: UUID) -> PostLike | None:
+        """Has this user liked this post? Returns the row, or None."""
+        ...
+
+    async def add_post_like(self, *, post_id: UUID, user_id: UUID) -> bool:
+        """Record a like and add 1 to `Post.like_count`, only if the like is new.
+
+        Returns True if it was new, False if the user had already liked it, so a double click cannot
+        double count.
+        """
+        ...
+
+    async def remove_post_like(self, *, post_id: UUID, user_id: UUID) -> bool:
+        """Remove a like and subtract 1 from `Post.like_count`, only if the like existed. Returns
+        True if one was removed."""
+        ...
+
+    # ------------------------------------------------------------------ post comments (+ comment_count)
+
+    async def get_post_comment_by_id(
+        self, comment_id: UUID, *, visible_only: bool = True
+    ) -> PostComment | None:
+        """Fetch one comment by id.
+
+        By default hidden or removed comments return None; moderators pass `visible_only=False`.
+        """
+        ...
+
+    async def list_post_comments(
+        self, post_id: UUID, *, limit: int = 50, after: Cursor | None = None
+    ) -> list[PostComment]:
+        """List a post's active comments, oldest first (reading order), keyset-paged (limit + 1 rows
+        returned)."""
+        ...
+
+    async def create_post_comment(self, comment: PostComment) -> PostComment:
+        """Add the comment and add 1 to `Post.comment_count`."""
+        ...
+
+    async def set_post_comment_status(self, comment_id: UUID, status: ContentStatus) -> bool:
+        """Hide, remove or restore a comment. Returns False if it does not exist.
+
+        `comment_count` counts ACTIVE comments, so it changes only when the comment moves into or
+        out of 'active' (a repeated removal does not subtract twice). The comment row is locked
+        first so two moderators cannot race.
+        """
+        ...
