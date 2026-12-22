@@ -16,10 +16,13 @@ Rules this file keeps (same as every module in plus27):
 
 from collections.abc import Sequence
 from datetime import datetime
+from typing import TypeVar
 from uuid import UUID
 
 from sqlalchemy import select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.models.basemodel import Base
 
 from .model import (
     Community,
@@ -40,6 +43,7 @@ from .model import (
 from .exceptions import *
 
 Cursor = tuple[datetime, UUID]
+ModelT = TypeVar("ModelT", bound=Base)
 
 
 class CommunityRepository:
@@ -58,25 +62,43 @@ class CommunityRepository:
         await self.__flush()
         return obj
     
-    async def __list_query(self, object, *, region: str | None = None, limit: int = 20, after: Cursor | None = None) -> list[object]:
+    async def __list_query(
+                self,
+                model: type[ModelT],
+                *,
+                region: str | None = None,
+                limit: int = 20,
+                after: Cursor | None = None,
+            ) -> list[ModelT]:
+
         if limit < 1:
             raise ValueError("limit must be >= 1")
 
-        stmt = select(object)
+        stmt = select(model)
 
         if region is not None:
-            stmt = stmt.where(object.region == region)
+            stmt = stmt.where(model.region == region)
 
         if after is not None:
-            # Row-value comparison: everything strictly "older" than the cursor
             after_created_at, after_id = after
+
             stmt = stmt.where(
-                tuple_(object.created_at, object.id) < (after_created_at, after_id)
+                tuple_(model.created_at, model.id)
+                < tuple_(after_created_at, after_id)
             )
 
-        stmt = stmt.order_by(object.created_at.desc(), object.id.desc()).limit(limit + 1)
-        
-        return list((await self.session.scalars(stmt)).all())
+        stmt = (
+            stmt
+            .order_by(
+                model.created_at.desc(),
+                model.id.desc(),
+            )
+            .limit(limit + 1)
+        )
+
+        result = await self.session.scalars(stmt)
+
+        return list(result.all())
 
     # ------------------------------------------------------------------ communities
 
