@@ -7,12 +7,10 @@ all tables, and provides a session factory for dependency injection.
 from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlmodel import SQLModel
 
 from app.core.config import settings
-from app.core.models.basemodel import *
-# Import models so their tables are registered on Base.metadata before create_all.
-import app.modules.communities.model  # noqa: F401
+from app.core.models.basemodel import Base
+import app.core.engine.models
 
 engine = None
 SessionLocal: async_sessionmaker[AsyncSession] | None = None
@@ -37,7 +35,7 @@ async def init_postgres():
         )
 
         async with engine.begin() as conn:
-            await conn.run_sync(SQLModel.metadata.create_all)
+            await conn.run_sync(Base.metadata.create_all)
     return SessionLocal
 
 
