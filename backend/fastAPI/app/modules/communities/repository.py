@@ -20,10 +20,10 @@ from typing import TypeVar
 from uuid import UUID
 
 from sqlalchemy import select, tuple_
+from sqlalchemy.dialects.postgresql import insert, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.models.basemodel import Base
-
 from .model import (
     Community,
     CommunityMembership,
@@ -41,6 +41,7 @@ from .model import (
     PostLike,
 )
 from .exceptions import *
+from app.modules.identity.model import User
 
 Cursor = tuple[datetime, UUID]
 ModelT = TypeVar("ModelT", bound=Base)
@@ -148,34 +149,112 @@ class CommunityRepository:
         """Return the user's single home-community membership, or None if they have not set one."""
         ...
 
-    async def list_memberships_for_community(
-        self, community_id: UUID, *, limit: int = 50, after: Cursor | None = None
-    ) -> list[CommunityMembership]:
-        """List the members of a community, newest first, keyset-paged (limit + 1 rows returned)."""
-        ...
+    
+    async def list_memberships_for_community(self,community_id: UUID,*,limit: int = 50,after: Cursor | None = None,) -> list[User]:
+        """List community memberships, newest first, using keyset pagination."""
+
+        if limit < 1:
+            raise ValueError("Limit cannot be less than one.")
+
+        stmt = (
+            select(User)
+            .join(
+                CommunityMembership,
+                CommunityMembership.user_id == User.id,
+            )
+            .where(
+                CommunityMembership.community_id == community_id
+            )
+        )
+
+        if after is not None:
+            after_created_at, after_user_id = after
+
+            stmt = stmt.where(
+                tuple_(
+                    CommunityMembership.created_at,
+                    CommunityMembership.user_id,
+                )
+                < tuple_(after_created_at, after_user_id)
+            )
+
+        stmt = (
+            stmt
+            .order_by(
+                CommunityMembership.created_at.desc(),
+                CommunityMembership.user_id.desc(),
+            )
+            .limit(limit + 1)
+        )
+
+        result = await self.session.scalars(stmt)
+
+        return list(result.all())
+
 
     async def list_memberships_for_user(
         self, user_id: UUID, *, limit: int = 100
     ) -> list[CommunityMembership]:
         """List the communities a user belongs to, oldest first, capped at `limit` (default 100)."""
-        ...
+        if limit < 1:
+            raise ValueError("limit must be >= 1")
 
-    async def add_membership(
-        self, *, user_id: UUID, community_id: UUID, role: MemberRole = MemberRole.member
-    ) -> bool:
+        stmt = (
+            select(CommunityMembership)
+            .where(CommunityMembership.user_id == user_id)
+            .order_by(CommunityMembership.created_at.asc(), CommunityMembership.community_id.asc())
+            .limit(limit)
+        )
+        return list((await self.session.scalars(stmt)).all())
+
+    async def add_membership(self, *, user_id: UUID, community_id: UUID, role: MemberRole = MemberRole.member) -> bool:
         """Join a community.
 
         Returns True if a row was added, False if the user already belonged (idempotent, never
         raises IntegrityError).
         """
-        ...
+
+        stmt = (
+            insert(CommunityMembership)
+            .values(
+                user_id=user_id,
+                community_id=community_id,
+                role=role,
+            )
+            .on_conflict_do_nothing(
+                index_elements=[
+                    CommunityMembership.user_id,
+                    CommunityMembership.community_id,
+                ]
+            )
+            .returning(CommunityMembership.user_id)
+        )
+
+        result = await self.session.execute(stmt)
+        await self.__flush()
+
+        return result.scalar_one_or_none() is not None
 
     async def set_membership_role(self, *, user_id: UUID, community_id: UUID, role: MemberRole) -> bool:
         """Change a member's role.
 
         Returns False if the user is not a member of that community.
         """
-        ...
+        stmt = (
+        update(CommunityMembership)
+        .where(
+            CommunityMembership.user_id == user_id,
+            CommunityMembership.community_id == community_id,
+        )
+        .values(role=role)
+        .returning(CommunityMembership.user_id)
+        )
+
+        result = await self.session.execute(stmt)
+        await self.__flush()
+
+        return result.scalar_one_or_none() is not None
+        
 
     async def set_home_community(self, *, user_id: UUID, community_id: UUID) -> bool:
         """Make this the user's single home community.
