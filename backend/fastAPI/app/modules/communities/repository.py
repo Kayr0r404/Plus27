@@ -19,8 +19,8 @@ from datetime import datetime
 from typing import TypeVar
 from uuid import UUID
 
-from sqlalchemy import select, tuple_
-from sqlalchemy.dialects.postgresql import insert, update
+from sqlalchemy import select, tuple_, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.models.basemodel import Base
@@ -261,16 +261,55 @@ class CommunityRepository:
         Unsets the previous home first, because `uq_one_home_community` allows only one per user.
         Returns False, with no change, if the user is not a member.
         """
-        ...
-
-    async def remove_membership(self, *, user_id: UUID, community_id: UUID) -> bool:
-        """Leave a community (a real delete: this is a link row). Returns True if a row was removed."""
         membership = await self.session.get(CommunityMembership, (user_id, community_id))
+        if membership is None:
+            return False
+
+        unset_stmt = (
+            update(CommunityMembership)
+            .where(
+                CommunityMembership.user_id == user_id,
+                CommunityMembership.is_home.is_(True),
+            )
+            .values(is_home=False)
+        )
+        await self.session.execute(unset_stmt)
+
+        stmt = (
+            update(CommunityMembership)
+            .where(
+                CommunityMembership.community_id == community_id,
+                CommunityMembership.user_id == user_id,
+            )
+            .values(is_home=True)
+            .returning(CommunityMembership.is_home)
+        )
+        result = await self.session.execute(stmt)
+        await self.__flush()
+        return result.scalar_one_or_none() is not None
+
+    async def remove_membership(
+        self,
+        *,
+        user_id: UUID,
+        community_id: UUID,
+    ) -> bool:
+        """Leave a community.
+
+        Returns True if the membership was removed, False if it didn't exist.
+        """
+
+        membership = await self.session.get(
+            CommunityMembership,
+            (user_id, community_id),
+        )
+
         if membership is None:
             return False
 
         await self.session.delete(membership)
         await self.__flush()
+
         return True
 
     # ------------------------------------------------------------------ groups
@@ -468,7 +507,7 @@ class CommunityRepository:
 
     async def get_post_like(self, *, post_id: UUID, user_id: UUID) -> PostLike | None:
         """Has this user liked this post? Returns the row, or None."""
-        ...
+        return await self.session.get(PostLike, (post_id, user_id))
 
     async def add_post_like(self, *, post_id: UUID, user_id: UUID) -> bool:
         """Record a like and add 1 to `Post.like_count`, only if the like is new.
@@ -476,7 +515,29 @@ class CommunityRepository:
         Returns True if it was new, False if the user had already liked it, so a double click cannot
         double count.
         """
-        ...
+        stmt = (
+            insert(PostLike)
+            .values(post_id=post_id, user_id=user_id)
+            .on_conflict_do_nothing(
+                index_elements=[
+                    PostLike.post_id,
+                    PostLike.user_id,
+                ]
+            )
+            .returning(PostLike.user_id)
+        )
+
+        result = await self.session.execute(stmt)
+        if result.scalar_one_or_none() is None:
+            return False
+
+        await self.session.execute(
+            update(Post)
+            .where(Post.id == post_id)
+            .values(like_count=Post.like_count + 1)
+        )
+        await self.__flush()
+        return True
 
     async def remove_post_like(self, *, post_id: UUID, user_id: UUID) -> bool:
         """Remove a like and subtract 1 from `Post.like_count`, only if the like existed. Returns
@@ -505,8 +566,6 @@ class CommunityRepository:
 
     async def create_post_comment(self, comment: PostComment) -> PostComment:
         """Add the comment and add 1 to `Post.comment_count`."""
-        ...
-        
         return await self.__create(comment)
 
     async def set_post_comment_status(self, comment_id: UUID, status: ContentStatus) -> bool:
@@ -516,4 +575,13 @@ class CommunityRepository:
         out of 'active' (a repeated removal does not subtract twice). The comment row is locked
         first so two moderators cannot race.
         """
-        ...
+        stmt = (
+            update(PostComment)
+            .where(PostComment.id == comment_id)
+            .values(status=status)
+            .returning(PostComment.status)
+        )
+        
+        result = await self.session.execute(stmt)
+        await self.__flush()
+        return result.scalar_one_or_none() is not None
