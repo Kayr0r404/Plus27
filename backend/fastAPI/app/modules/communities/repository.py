@@ -501,7 +501,16 @@ class CommunityRepository:
 
     async def set_post_status(self, post_id: UUID, status: ContentStatus) -> bool:
         """Moderation: hide, remove or restore a post. Returns False if it does not exist."""
-        ...
+        stmt = (
+            update(Post)
+            .where(Post.id == post_id)
+            .values(status=status)
+            .returning(Post.status)
+        )
+        
+        result = await self.session.execute(stmt)
+        await self.__flush()
+        return result.scalar_one_or_none() is not None
 
     # ------------------------------------------------------------------ post likes (+ like_count)
 
