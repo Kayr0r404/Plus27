@@ -17,7 +17,7 @@ from datetime import datetime
 from typing import TypeVar
 from uuid import UUID
 
-from sqlalchemy import func, select, tuple_, update
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -236,19 +236,12 @@ class CommunityRepository:
         if membership is None:
             return False
 
-        unset_stmt = (
-            update(CommunityMembership)
-            .where(
-                CommunityMembership.user_id == user_id,
-                CommunityMembership.is_home.is_(True),
-            )
-            .values(is_home=False)
-        )
-        await self.session.execute(unset_stmt)
-        # Core DML bypasses the identity map; refresh it before setting the new home.
-        self.session.expire_all()
+        home = await self.get_home_membership(user_id)
+        if home is not None and home is not membership:
+            home.is_home = False
+            # Unset the old home first so `uq_one_home_community` is never violated.
+            await self.__flush()
 
-        membership = await self.session.get(CommunityMembership, (user_id, community_id))
         membership.is_home = True
         await self.__flush()
         return True

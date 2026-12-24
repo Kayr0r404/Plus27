@@ -6,7 +6,7 @@ Base carries NO columns on purpose: join tables use composite primary keys and m
 not inherit a surrogate id. Tables opt in to what they need.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, MetaData, Uuid, func, text
@@ -32,13 +32,23 @@ class UUIDPk:
     )
 
 
+def _utcnow() -> datetime:
+    """Python-side timestamp so ORM inserts/updates set UTC-aware datetimes immediately."""
+    return datetime.now(timezone.utc)
+
+
 class CreatedAt:
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, server_default=func.now()
+    )
 
 
 class Timestamps(CreatedAt):
-    # onupdate only fires for ORM updates; add a set_updated_at trigger in the migration
-    # so raw SQL updates are covered too.
+    # `onupdate` fires on every ORM-managed UPDATE and updates the in-memory instance too.
+    # For raw SQL / Core DML, add a set_updated_at trigger in the migration.
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+        DateTime(timezone=True),
+        default=_utcnow,
+        onupdate=_utcnow,
+        server_default=func.now(),
     )

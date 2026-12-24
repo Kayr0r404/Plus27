@@ -85,7 +85,7 @@ class Community(UUIDPk, Timestamps, Base):
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
 
 
-class CommunityMembership(CreatedAt, Base):
+class CommunityMembership(Timestamps, Base):
     __tablename__ = "community_memberships"
     __table_args__ = (
         Index("ix_community_memberships_community_id", "community_id"),
@@ -124,7 +124,7 @@ class Group(UUIDPk, Timestamps, Base):
     )
 
 
-class GroupMember(CreatedAt, Base):
+class GroupMember(Timestamps, Base):
     __tablename__ = "group_members"
     __table_args__ = (Index("ix_group_members_user_id", "user_id"),)
 
