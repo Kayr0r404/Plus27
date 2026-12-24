@@ -378,14 +378,38 @@ class CommunityRepository:
 
         Returns True if added, False if the user was already a member (idempotent).
         """
-        ...
+        stmt = (
+            insert(GroupMember)
+            .values(
+                group_id=group_id,
+                user_id=user_id,
+                role=role
+            )
+            .on_conflict_do_nothing(
+                index_elements=[GroupMember.group_id, GroupMember.user_id]
+            )
+            .returning(GroupMember.group_id)
+        )
+
+        rslt = await self.session.execute(statement=stmt)
+        await self.__flush()
+        return rslt.scalar_one_or_none() is not None
 
     async def set_group_member_role(self, *, group_id: UUID, user_id: UUID, role: GroupRole) -> bool:
         """Promote or demote a group member (member/admin). Returns False if they are not in the group.
 
         The group owner is `Group.owner_id`, not a role.
         """
-        ...
+        stmt = (
+            update(GroupMember)
+            .where(GroupMember.group_id == group_id, GroupMember.user_id == user_id)
+            .values(role=role)
+            .returning(GroupMember.role)
+        )
+        
+        rslt = await self.session.execute(statement=stmt)
+        await self.__flush()
+        return rslt.scalar_one_or_none() is not None
 
     async def remove_group_member(self, *, group_id: UUID, user_id: UUID) -> bool:
         """Leave or remove a member (a real delete: this is a link row). Returns True if a row was removed."""
