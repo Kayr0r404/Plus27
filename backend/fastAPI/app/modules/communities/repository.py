@@ -134,7 +134,6 @@ class CommunityRepository:
         There is no delete_community: groups, events and posts reference it with RESTRICT.
         """
         return await self.__create(community)
-    # No delete_community: groups, events and posts reference it with RESTRICT.
 
     # ------------------------------------------------------------------ memberships
 
@@ -266,7 +265,13 @@ class CommunityRepository:
 
     async def remove_membership(self, *, user_id: UUID, community_id: UUID) -> bool:
         """Leave a community (a real delete: this is a link row). Returns True if a row was removed."""
-        ...
+        membership = await self.session.get(CommunityMembership, (user_id, community_id))
+        if membership is None:
+            return False
+
+        await self.session.delete(membership)
+        await self.__flush()
+        return True
 
     # ------------------------------------------------------------------ groups
 
