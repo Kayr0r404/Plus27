@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import TypeVar
 from uuid import UUID
 
-from sqlalchemy import select, tuple_, update
+from sqlalchemy import func, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -336,8 +336,16 @@ class CommunityRepository:
 
         Returns False if the group does not exist.
         """
-        ...
-
+        stmt = (
+            update(Group)
+            .where(Group.id == group_id)
+            .values(status=status)
+            .returning(Group.status)
+        )
+        
+        result = await self.session.execute(stmt)
+        await self.__flush()
+        return result.scalar_one_or_none() is not None
     # ------------------------------------------------------------------ group members
 
     async def get_group_member(self, *, group_id: UUID, user_id: UUID) -> GroupMember | None:
@@ -345,7 +353,7 @@ class CommunityRepository:
 
         Use it for 'is this user in the group, and as what role?'. Returns None if not a member.
         """
-        ...
+        return await self.session.get(GroupMember, (group_id, user_id))
 
     async def list_group_members(
         self, group_id: UUID, *, limit: int = 50, after: Cursor | None = None
@@ -355,7 +363,13 @@ class CommunityRepository:
 
     async def count_group_members(self, group_id: UUID) -> int:
         """Return how many members a group has. Used for capacity checks."""
-        ...
+        stmt = (
+            select(func.count())
+            .select_from(GroupMember)
+            .where(GroupMember.group_id == group_id)
+        )
+
+        return await self.session.scalar(stmt) or 0
 
     async def add_group_member(
         self, *, group_id: UUID, user_id: UUID, role: GroupRole = GroupRole.member
@@ -375,7 +389,18 @@ class CommunityRepository:
 
     async def remove_group_member(self, *, group_id: UUID, user_id: UUID) -> bool:
         """Leave or remove a member (a real delete: this is a link row). Returns True if a row was removed."""
-        ...
+        member = await self.session.get(
+            GroupMember,
+            (group_id, user_id),
+        )
+        
+        if member is None:
+            return False
+
+        await self.session.delete(member)
+        await self.__flush()
+
+        return True
 
     # ------------------------------------------------------------------ group posts
 
@@ -464,7 +489,18 @@ class CommunityRepository:
     
     async def remove_event_interest(self, *, event_id: UUID, user_id: UUID) -> bool:
         """Remove a user's interest (a real delete: this is a link row). Returns True if a row was removed."""
-        ...
+        event = await self.session.get(
+            EventInterest,
+            (event_id, user_id),
+        )
+        
+        if event is None:
+            return False
+
+        await self.session.delete(event)
+        await self.__flush()
+
+        return True
 
     async def count_event_interests(self, event_id: UUID) -> int:
         """Return the interest count for one event."""
@@ -551,7 +587,17 @@ class CommunityRepository:
     async def remove_post_like(self, *, post_id: UUID, user_id: UUID) -> bool:
         """Remove a like and subtract 1 from `Post.like_count`, only if the like existed. Returns
         True if one was removed."""
-        ...
+        post_like = await self.session.get(PostLike, (post_id, user_id))
+        if post_like is None:
+            return False
+        await self.session.delete(post_like)
+        await self.session.execute(
+            update(Post)
+            .where(Post.id == post_id)
+            .values(like_count=Post.like_count - 1)
+        )
+        await self.__flush()
+        return True
 
     # ------------------------------------------------------------------ post comments (+ comment_count)
 
