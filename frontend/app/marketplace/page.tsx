@@ -11,13 +11,18 @@ const toneClass = {
   navy: "from-surface-muted to-background",
 } as const;
 
-type Props = { searchParams: Promise<{ area?: string }> };
+type Props = { searchParams: Promise<{ area?: string; q?: string; category?: string }> };
 
 export default async function MarketplacePage({ searchParams }: Props) {
-  const { area } = await searchParams;
+  const { area, q = "", category = "All categories" } = await searchParams;
   const selected = getCommunityBySlug(area);
   const localVendors = getVendorsByCommunity(selected.slug);
-  const products = getProductsByCommunity(selected.slug);
+  const query = q.trim().toLowerCase();
+  const products = getProductsByCommunity(selected.slug).filter((product) => {
+    const vendor = localVendors.find((item) => item.id === product.vendorId);
+    const matchesQuery = !query || [product.name, product.description, product.category, vendor?.name ?? ""].some((value) => value.toLowerCase().includes(query));
+    return matchesQuery && (category === "All categories" || product.category === category);
+  });
 
   return (
     <div className="w-full bg-background">
