@@ -39,9 +39,7 @@ export default async function MarketplacePage({ searchParams }: Props) {
             <Link href={`/vendors?area=${selected.slug}`} className="inline-flex h-10 items-center justify-center rounded-lg border border-border bg-surface px-4 text-sm font-medium text-foreground hover:bg-surface-muted">
               View local vendors
             </Link>
-            <button type="button" className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-              List a product
-            </button>
+            <Link href="/login?next=%2Fmarketplace" className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-hover">Log in to list a product</Link>
           </div>
         </div>
 
@@ -93,9 +91,7 @@ export default async function MarketplacePage({ searchParams }: Props) {
                       {product.price === 0 ? "Request quote" : `R${product.price}`}
                       {product.unit && product.price > 0 ? <span className="ml-1 text-xs font-normal text-muted">/ {product.unit}</span> : null}
                     </p>
-                    <button type="button" className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground hover:bg-surface-muted">
-                      View
-                    </button>
+                    {vendor ? <Link href={`/vendors/${vendor.slug}`} className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground hover:bg-surface-muted">View store</Link> : null}
                   </div>
                 </div>
               </article>
