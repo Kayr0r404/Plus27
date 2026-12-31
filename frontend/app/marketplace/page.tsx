@@ -2,7 +2,7 @@ import Link from "next/link";
 import CommunityAreaBar from "@/components/CommunityAreaBar";
 import { getCommunityBySlug, getProductsByCommunity, getVendorsByCommunity } from "@/lib/mock-data";
 
-const categories = ["All categories", "Groceries & Produce", "Fashion & Apparel", "Food & Catering", "Services & Repairs", "Uniforms"];
+const categories = ["All categories", "Combos", "Fruit", "Pantry", "T-shirts", "Caps", "Hoodies", "Meals", "Platters", "Catering", "Accessories", "Repairs", "Uniforms"];
 
 const toneClass = {
   mint: "from-primary/20 to-primary/5",
