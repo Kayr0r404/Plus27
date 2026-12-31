@@ -2,7 +2,7 @@ import Link from "next/link";
 import CommunityAreaBar from "@/components/CommunityAreaBar";
 import { getCommunityBySlug, getProductsByCommunity, getVendorsByCommunity } from "@/lib/mock-data";
 
-const categories = ["All categories", "Groceries & Produce", "Fashion & Apparel", "Food & Catering", "Services & Repairs", "Uniforms"];
+const categories = ["All categories", "Combos", "Fruit", "Pantry", "T-shirts", "Caps", "Hoodies", "Meals", "Platters", "Catering", "Accessories", "Repairs", "Uniforms"];
 
 const toneClass = {
   mint: "from-primary/20 to-primary/5",
@@ -11,13 +11,18 @@ const toneClass = {
   navy: "from-surface-muted to-background",
 } as const;
 
-type Props = { searchParams: Promise<{ area?: string }> };
+type Props = { searchParams: Promise<{ area?: string; q?: string; category?: string }> };
 
 export default async function MarketplacePage({ searchParams }: Props) {
-  const { area } = await searchParams;
+  const { area, q = "", category = "All categories" } = await searchParams;
   const selected = getCommunityBySlug(area);
   const localVendors = getVendorsByCommunity(selected.slug);
-  const products = getProductsByCommunity(selected.slug);
+  const query = q.trim().toLowerCase();
+  const products = getProductsByCommunity(selected.slug).filter((product) => {
+    const vendor = localVendors.find((item) => item.id === product.vendorId);
+    const matchesQuery = !query || [product.name, product.description, product.category, vendor?.name ?? ""].some((value) => value.toLowerCase().includes(query));
+    return matchesQuery && (category === "All categories" || product.category === category);
+  });
 
   return (
     <div className="w-full bg-background">
@@ -34,31 +39,18 @@ export default async function MarketplacePage({ searchParams }: Props) {
             <Link href={`/vendors?area=${selected.slug}`} className="inline-flex h-10 items-center justify-center rounded-lg border border-border bg-surface px-4 text-sm font-medium text-foreground hover:bg-surface-muted">
               View local vendors
             </Link>
-            <button type="button" className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-              List a product
-            </button>
+            <Link href="/login?next=%2Fmarketplace" className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-hover">Log in to list a product</Link>
           </div>
         </div>
 
         <CommunityAreaBar currentSlug={selected.slug} basePath="/marketplace" label="Marketplace area" />
 
-        <div className="grid gap-3 rounded-2xl border border-border bg-surface p-4 shadow-sm md:grid-cols-[1fr_220px_220px_auto]">
-          <input
-            readOnly
-            placeholder={`Search products or vendors in ${selected.name} or other communities...`}
-            className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted/70"
-          />
-          <select className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
-            {categories.map((c) => <option key={c}>{c}</option>)}
-          </select>
-          <select className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
-            <option>Within {selected.name}</option>
-            <option>Search other communities</option>
-          </select>
-          <button type="button" className="h-10 rounded-lg border border-border bg-surface-muted px-4 text-sm font-medium text-foreground">
-            Filters
-          </button>
-        </div>
+        <form method="get" action="/marketplace" className="grid gap-3 rounded-2xl border border-border bg-surface p-4 shadow-sm md:grid-cols-[1fr_220px_220px_auto]">
+          <input type="hidden" name="area" value={selected.slug} />
+          <input name="q" defaultValue={q} placeholder={`Search products or vendors in ${selected.name}...`} aria-label="Search products and vendors" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted/70" />
+          <select name="category" defaultValue={category} aria-label="Product category" className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">{categories.map((c) => <option key={c}>{c}</option>)}</select>
+          <button type="submit" className="h-10 rounded-lg border border-border bg-surface-muted px-4 text-sm font-medium text-foreground hover:bg-surface">Search</button>
+        </form>
 
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
           <p>Showing <span className="font-medium text-foreground">{products.length}</span> products from vendors in <span className="font-medium text-foreground">{selected.name}</span></p>
@@ -99,9 +91,7 @@ export default async function MarketplacePage({ searchParams }: Props) {
                       {product.price === 0 ? "Request quote" : `R${product.price}`}
                       {product.unit && product.price > 0 ? <span className="ml-1 text-xs font-normal text-muted">/ {product.unit}</span> : null}
                     </p>
-                    <button type="button" className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground hover:bg-surface-muted">
-                      View
-                    </button>
+                    {vendor ? <Link href={`/vendors/${vendor.slug}`} className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground hover:bg-surface-muted">View store</Link> : null}
                   </div>
                 </div>
               </article>

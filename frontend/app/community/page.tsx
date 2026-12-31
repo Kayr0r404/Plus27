@@ -44,12 +44,7 @@ export default async function CommunityPage({ searchParams }: Props) {
               Connect with people in {selected.name}. Meet others through casual posts, discover local events, and join forums (groups) around shared interests.
             </p>
           </div>
-          <button
-            type="button"
-            className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-          >
-            {activeTab === "meet" ? "Create post" : activeTab === "events" ? "Add event" : "Create group"}
-          </button>
+          <Link href={`/login?next=${encodeURIComponent(`/community?area=${selected.slug}&tab=${activeTab}`)}`} className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-hover">Log in to contribute</Link>
         </div>
 
         <CommunityAreaBar currentSlug={selected.slug} basePath="/community" label="Community area" />
@@ -90,14 +85,7 @@ export default async function CommunityPage({ searchParams }: Props) {
                           <p className="text-xs text-muted">{selected.name} · {post.area} · {post.time}</p>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        title="Connect"
-                        aria-label="Connect"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-lg font-medium text-foreground hover:bg-surface-muted"
-                      >
-                        +
-                      </button>
+                      <Link href="/login?next=%2Fcommunity" title="Log in to connect" aria-label="Log in to connect" className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-lg font-medium text-foreground hover:bg-surface-muted">+</Link>
                     </div>
                     <p className="mt-3 text-sm leading-7 text-text-secondary">{post.content}</p>
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -111,7 +99,7 @@ export default async function CommunityPage({ searchParams }: Props) {
                       <div className="flex items-center gap-4 text-xs text-muted">
                         <span>{post.likes} likes</span>
                         <span>{post.comments} comments</span>
-                        <button type="button" className="font-medium text-primary hover:underline">Connect</button>
+                        <Link href="/login?next=%2Fcommunity" className="font-medium text-primary hover:underline">Log in to connect</Link>
                       </div>
                     </div>
                   </article>
@@ -163,12 +151,7 @@ export default async function CommunityPage({ searchParams }: Props) {
                     </dl>
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                       <p className="text-xs text-muted">Hosted by {event.host} · {event.attendees} attending</p>
-                      <button
-                        type="button"
-                        className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground hover:bg-surface-muted"
-                      >
-                        Interested
-                      </button>
+                      <Link href="/login?next=%2Fcommunity%3Ftab%3Devents" className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground hover:bg-surface-muted">Log in to respond</Link>
                     </div>
                   </article>
                 ))

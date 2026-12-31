@@ -3,12 +3,16 @@ import Rating from "@/components/Rating";
 import CommunityAreaBar from "@/components/CommunityAreaBar";
 import { getCommunityBySlug, getVendorsByCommunity, getProductsByVendor } from "@/lib/mock-data";
 
-type Props = { searchParams: Promise<{ area?: string }> };
+type Props = { searchParams: Promise<{ area?: string; q?: string; category?: string; sort?: string }> };
 
 export default async function VendorsPage({ searchParams }: Props) {
-  const { area } = await searchParams;
+  const { area, q = "", category = "All categories", sort = "Top rated nearby" } = await searchParams;
   const selected = getCommunityBySlug(area);
-  const localVendors = getVendorsByCommunity(selected.slug);
+  const query = q.trim().toLowerCase();
+  const localVendors = getVendorsByCommunity(selected.slug).filter((vendor) => {
+    const matchesQuery = !query || [vendor.name, vendor.category, vendor.area, vendor.description].some((value) => value.toLowerCase().includes(query));
+    return matchesQuery && (category === "All categories" || vendor.category === category);
+  }).sort((a, b) => sort === "Most recommended" ? b.recommendations - a.recommendations : sort === "Newest" ? b.id.localeCompare(a.id) : b.rating - a.rating);
 
   return (
     <div className="w-full bg-background">
@@ -28,21 +32,13 @@ export default async function VendorsPage({ searchParams }: Props) {
 
         <CommunityAreaBar currentSlug={selected.slug} basePath="/vendors" label="Vendor area" />
 
-        <div className="grid gap-3 rounded-2xl border border-border bg-surface p-4 shadow-sm md:grid-cols-[1fr_220px_220px]">
-          <input readOnly placeholder={`Search vendors, products, or services in ${selected.name} or other communities...`} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted/70" />
-          <select className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
-            <option>All categories</option>
-            <option>Groceries & Produce</option>
-            <option>Fashion & Apparel</option>
-            <option>Food & Catering</option>
-            <option>Services & Repairs</option>
-          </select>
-          <select className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
-            <option>Sort: Top rated nearby</option>
-            <option>Sort: Most recommended</option>
-            <option>Sort: Newest</option>
-          </select>
-        </div>
+        <form method="get" action="/vendors" className="grid gap-3 rounded-2xl border border-border bg-surface p-4 shadow-sm md:grid-cols-[1fr_220px_220px_auto]">
+          <input type="hidden" name="area" value={selected.slug} />
+          <input name="q" defaultValue={q} placeholder={`Search vendors in ${selected.name}...`} aria-label="Search vendors" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted/70" />
+          <select name="category" defaultValue={category} aria-label="Vendor category" className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option>All categories</option><option>Groceries & Produce</option><option>Fashion & Apparel</option><option>Food & Catering</option><option>Services & Repairs</option></select>
+          <select name="sort" defaultValue={sort} aria-label="Sort vendors" className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option>Top rated nearby</option><option>Most recommended</option><option>Newest</option></select>
+          <button type="submit" className="h-10 rounded-lg border border-border bg-surface-muted px-4 text-sm font-medium text-foreground hover:bg-surface">Search</button>
+        </form>
 
         <section className="grid gap-4 md:grid-cols-2">
           {localVendors.length ? localVendors.map((vendor) => {
