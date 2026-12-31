@@ -100,12 +100,7 @@ export default async function RentalsPage({ searchParams }: Props) {
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                   <p className="text-sm text-muted">Listed by <span className="font-medium text-foreground">{rental.postedBy}</span></p>
                   <div className="flex gap-2">
-                    <button type="button" className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground hover:bg-surface-muted">
-                      View details
-                    </button>
-                    <button type="button" className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-                      Contact
-                    </button>
+                    <Link href="/login?next=%2Frentals" className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary-hover">Log in to enquire</Link>
                   </div>
                 </div>
               </div>
