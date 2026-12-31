@@ -3,12 +3,16 @@ import Rating from "@/components/Rating";
 import CommunityAreaBar from "@/components/CommunityAreaBar";
 import { getCommunityBySlug, getVendorsByCommunity, getProductsByVendor } from "@/lib/mock-data";
 
-type Props = { searchParams: Promise<{ area?: string }> };
+type Props = { searchParams: Promise<{ area?: string; q?: string; category?: string; sort?: string }> };
 
 export default async function VendorsPage({ searchParams }: Props) {
-  const { area } = await searchParams;
+  const { area, q = "", category = "All categories", sort = "Top rated nearby" } = await searchParams;
   const selected = getCommunityBySlug(area);
-  const localVendors = getVendorsByCommunity(selected.slug);
+  const query = q.trim().toLowerCase();
+  const localVendors = getVendorsByCommunity(selected.slug).filter((vendor) => {
+    const matchesQuery = !query || [vendor.name, vendor.category, vendor.area, vendor.description].some((value) => value.toLowerCase().includes(query));
+    return matchesQuery && (category === "All categories" || vendor.category === category);
+  }).sort((a, b) => sort === "Most recommended" ? b.recommendations - a.recommendations : sort === "Newest" ? b.id.localeCompare(a.id) : b.rating - a.rating);
 
   return (
     <div className="w-full bg-background">
