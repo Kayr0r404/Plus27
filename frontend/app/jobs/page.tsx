@@ -1,3 +1,4 @@
+import Link from "next/link";
 import CommunityAreaBar from "@/components/CommunityAreaBar";
 import { getCommunityBySlug, getJobsByCommunity } from "@/lib/mock-data";
 
