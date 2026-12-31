@@ -50,7 +50,7 @@ export default async function VendorStorePage({ params }: Props) {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link href="/login?next=%2Fvendors" className="inline-flex h-10 items-center justify-center rounded-lg border border-border bg-background px-4 text-sm font-medium text-foreground hover:bg-surface-muted">Log in to recommend</Link>
-                <a href={`mailto:${vendor.contact}`} className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-hover">Contact vendor</a>
+                <Link href="/login?next=%2Fvendors" className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-hover">Log in to contact</Link>
               </div>
             </div>
 
