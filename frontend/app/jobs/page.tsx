@@ -3,12 +3,18 @@ import { getCommunityBySlug, getJobsByCommunity } from "@/lib/mock-data";
 
 const categories = ["All", "Gardening", "Retail", "Tutoring", "Events", "Delivery", "Maintenance", "Cleaning", "Other"];
 
-type Props = { searchParams: Promise<{ area?: string }> };
+type Props = { searchParams: Promise<{ area?: string; q?: string; category?: string; type?: string }> };
 
 export default async function JobsPage({ searchParams }: Props) {
-  const { area } = await searchParams;
+  const { area, q = "", category = "All", type = "All job types" } = await searchParams;
   const selected = getCommunityBySlug(area);
-  const localJobs = getJobsByCommunity(selected.slug);
+  const query = q.trim().toLowerCase();
+  const localJobs = getJobsByCommunity(selected.slug).filter((job) => {
+    const matchesQuery = !query || [job.title, job.description, job.area, job.postedBy].some((value) => value.toLowerCase().includes(query));
+    const matchesCategory = category === "All" || job.category === category;
+    const matchesType = type === "All job types" || job.type === type;
+    return matchesQuery && matchesCategory && matchesType;
+  });
 
   return (
     <div className="w-full bg-background">
