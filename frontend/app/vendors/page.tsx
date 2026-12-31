@@ -32,21 +32,13 @@ export default async function VendorsPage({ searchParams }: Props) {
 
         <CommunityAreaBar currentSlug={selected.slug} basePath="/vendors" label="Vendor area" />
 
-        <div className="grid gap-3 rounded-2xl border border-border bg-surface p-4 shadow-sm md:grid-cols-[1fr_220px_220px]">
-          <input readOnly placeholder={`Search vendors, products, or services in ${selected.name} or other communities...`} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted/70" />
-          <select className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
-            <option>All categories</option>
-            <option>Groceries & Produce</option>
-            <option>Fashion & Apparel</option>
-            <option>Food & Catering</option>
-            <option>Services & Repairs</option>
-          </select>
-          <select className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
-            <option>Sort: Top rated nearby</option>
-            <option>Sort: Most recommended</option>
-            <option>Sort: Newest</option>
-          </select>
-        </div>
+        <form method="get" action="/vendors" className="grid gap-3 rounded-2xl border border-border bg-surface p-4 shadow-sm md:grid-cols-[1fr_220px_220px_auto]">
+          <input type="hidden" name="area" value={selected.slug} />
+          <input name="q" defaultValue={q} placeholder={`Search vendors in ${selected.name}...`} aria-label="Search vendors" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted/70" />
+          <select name="category" defaultValue={category} aria-label="Vendor category" className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option>All categories</option><option>Groceries & Produce</option><option>Fashion & Apparel</option><option>Food & Catering</option><option>Services & Repairs</option></select>
+          <select name="sort" defaultValue={sort} aria-label="Sort vendors" className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option>Top rated nearby</option><option>Most recommended</option><option>Newest</option></select>
+          <button type="submit" className="h-10 rounded-lg border border-border bg-surface-muted px-4 text-sm font-medium text-foreground hover:bg-surface">Search</button>
+        </form>
 
         <section className="grid gap-4 md:grid-cols-2">
           {localVendors.length ? localVendors.map((vendor) => {
