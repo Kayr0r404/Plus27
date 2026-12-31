@@ -49,12 +49,8 @@ export default async function VendorStorePage({ params }: Props) {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="inline-flex h-10 items-center justify-center rounded-lg border border-border bg-background px-4 text-sm font-medium text-foreground hover:bg-surface-muted">
-                  Recommend store
-                </button>
-                <button type="button" className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-                  Contact vendor
-                </button>
+                <Link href="/login?next=%2Fvendors" className="inline-flex h-10 items-center justify-center rounded-lg border border-border bg-background px-4 text-sm font-medium text-foreground hover:bg-surface-muted">Log in to recommend</Link>
+                <a href={`mailto:${vendor.contact}`} className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-hover">Contact vendor</a>
               </div>
             </div>
 
@@ -118,9 +114,7 @@ export default async function VendorStorePage({ params }: Props) {
                         {product.price === 0 ? "Request quote" : `R${product.price}`}
                         {product.unit && product.price > 0 ? <span className="ml-1 text-xs font-normal text-muted">/ {product.unit}</span> : null}
                       </p>
-                      <button type="button" className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground hover:bg-surface-muted">
-                        Add to cart
-                      </button>
+                      <Link href="/login?next=%2Fmarketplace" className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground hover:bg-surface-muted">Log in to enquire</Link>
                     </div>
                   </div>
                 </article>
@@ -154,9 +148,7 @@ export default async function VendorStorePage({ params }: Props) {
                   </article>
                 ))}
               </div>
-              <button type="button" className="mt-4 w-full rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-muted">
-                Write a review
-              </button>
+              <Link href="/login?next=%2Fvendors" className="mt-4 block w-full rounded-lg border border-border bg-background px-4 py-2 text-center text-sm font-medium text-foreground hover:bg-surface-muted">Log in to review</Link>
             </section>
 
             <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
