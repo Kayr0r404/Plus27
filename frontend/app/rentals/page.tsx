@@ -40,25 +40,13 @@ export default async function RentalsPage({ searchParams }: Props) {
 
         <CommunityAreaBar currentSlug={selected.slug} basePath="/rentals" label="Rentals area" />
 
-        <div className="grid gap-3 rounded-2xl border border-border bg-surface p-4 shadow-sm md:grid-cols-[1fr_220px_220px_auto]">
-          <input
-            readOnly
-            placeholder={`Search rentals in ${selected.name} or other communities...`}
-            className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted/70"
-          />
-          <select className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
-            {types.map((t) => <option key={t}>{t}</option>)}
-          </select>
-          <select className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
-            <option>Any price</option>
-            <option>Under R2,000</option>
-            <option>R2,000 - R4,000</option>
-            <option>R4,000+</option>
-          </select>
-          <button type="button" className="h-10 rounded-lg border border-border bg-surface-muted px-4 text-sm font-medium text-foreground">
-            Filters
-          </button>
-        </div>
+        <form method="get" action="/rentals" className="grid gap-3 rounded-2xl border border-border bg-surface p-4 shadow-sm md:grid-cols-[1fr_220px_220px_auto]">
+          <input type="hidden" name="area" value={selected.slug} />
+          <input name="q" defaultValue={q} placeholder={`Search rentals in ${selected.name}...`} aria-label="Search rentals" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted/70" />
+          <select name="type" defaultValue={type} aria-label="Rental type" className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">{types.map((t) => <option key={t}>{t}</option>)}</select>
+          <select name="maxPrice" defaultValue={maxPrice} aria-label="Rental price range" className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option>Any price</option><option>Under R2,000</option><option>R2,000 - R4,000</option><option>R4,000+</option></select>
+          <button type="submit" className="h-10 rounded-lg border border-border bg-surface-muted px-4 text-sm font-medium text-foreground hover:bg-surface">Search</button>
+        </form>
 
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
           <p>Showing <span className="font-medium text-foreground">{localRentals.length}</span> rentals in <span className="font-medium text-foreground">{selected.name}</span></p>
