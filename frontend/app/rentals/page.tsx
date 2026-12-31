@@ -1,14 +1,23 @@
+import Link from "next/link";
 import CommunityAreaBar from "@/components/CommunityAreaBar";
 import { getCommunityBySlug, getRentalsByCommunity } from "@/lib/mock-data";
 
 const types = ["All types", "Room", "Back room", "Flat", "House"];
 
-type Props = { searchParams: Promise<{ area?: string }> };
+type Props = { searchParams: Promise<{ area?: string; q?: string; type?: string; maxPrice?: string }> };
 
 export default async function RentalsPage({ searchParams }: Props) {
-  const { area } = await searchParams;
+  const { area, q = "", type = "All types", maxPrice = "Any price" } = await searchParams;
   const selected = getCommunityBySlug(area);
-  const localRentals = getRentalsByCommunity(selected.slug);
+  const query = q.trim().toLowerCase();
+  const priceLimit = maxPrice === "Under R2,000" ? 2000 : maxPrice === "R2,000 - R4,000" ? 4000 : maxPrice === "R4,000+" ? Number.POSITIVE_INFINITY : null;
+  const localRentals = getRentalsByCommunity(selected.slug).filter((rental) => {
+    const matchesQuery = !query || [rental.title, rental.description, rental.area, rental.postedBy, ...rental.amenities].some((value) => value.toLowerCase().includes(query));
+    const matchesType = type === "All types" || rental.listingType === type;
+    const numericPrice = Number(rental.price.replace(/[^0-9.]/g, ""));
+    const matchesPrice = priceLimit === null || (maxPrice === "Under R2,000" ? numericPrice < priceLimit : maxPrice === "R2,000 - R4,000" ? numericPrice >= 2000 && numericPrice <= 4000 : numericPrice >= 4000);
+    return matchesQuery && matchesType && matchesPrice;
+  });
 
   return (
     <div className="w-full bg-background">
