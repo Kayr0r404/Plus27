@@ -47,23 +47,12 @@ export default async function MarketplacePage({ searchParams }: Props) {
 
         <CommunityAreaBar currentSlug={selected.slug} basePath="/marketplace" label="Marketplace area" />
 
-        <div className="grid gap-3 rounded-2xl border border-border bg-surface p-4 shadow-sm md:grid-cols-[1fr_220px_220px_auto]">
-          <input
-            readOnly
-            placeholder={`Search products or vendors in ${selected.name} or other communities...`}
-            className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted/70"
-          />
-          <select className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
-            {categories.map((c) => <option key={c}>{c}</option>)}
-          </select>
-          <select className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
-            <option>Within {selected.name}</option>
-            <option>Search other communities</option>
-          </select>
-          <button type="button" className="h-10 rounded-lg border border-border bg-surface-muted px-4 text-sm font-medium text-foreground">
-            Filters
-          </button>
-        </div>
+        <form method="get" action="/marketplace" className="grid gap-3 rounded-2xl border border-border bg-surface p-4 shadow-sm md:grid-cols-[1fr_220px_220px_auto]">
+          <input type="hidden" name="area" value={selected.slug} />
+          <input name="q" defaultValue={q} placeholder={`Search products or vendors in ${selected.name}...`} aria-label="Search products and vendors" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted/70" />
+          <select name="category" defaultValue={category} aria-label="Product category" className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">{categories.map((c) => <option key={c}>{c}</option>)}</select>
+          <button type="submit" className="h-10 rounded-lg border border-border bg-surface-muted px-4 text-sm font-medium text-foreground hover:bg-surface">Search</button>
+        </form>
 
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
           <p>Showing <span className="font-medium text-foreground">{products.length}</span> products from vendors in <span className="font-medium text-foreground">{selected.name}</span></p>
